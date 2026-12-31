@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Read Aloud · 网页朗读",
+  "description": "Read visible page text or choose what to read with CSS selectors. 朗读网页可见文本或 CSS 选择器匹配的内容，逐段高亮和跳转。",
+  "homepage_url": "https://github.com/Joey-Kot/Read-Aloud",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Read Aloud",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "permissions": ["activeTab", "scripting", "storage", "tts", "declarativeNetRequestWithHostAccess"],
+  "optional_host_permissions": ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  }
+}

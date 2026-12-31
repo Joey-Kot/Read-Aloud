@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Read Aloud</title>
+    <link rel="icon" href="icons/48.png" />
+    <link rel="stylesheet" href="options.css" />
+    <link rel="stylesheet" href="reader.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="brand-mark"></span>Read Aloud</div>
+      <button id="settings" class="theme"></button>
+    </header>
+    <main class="card">
+      <div class="source">
+        <h1 class="truncate" dir="auto"></h1>
+        <div class="meta">
+          <span id="status" role="status"></span>
+          <span id="voice" class="truncate"></span>
+          <span id="count"></span>
+        </div>
+        <progress value="0" max="1"></progress>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div id="paragraphs"></div>
+    </main>
+    <footer>
+      <button id="previous" disabled></button>
+      <button id="toggle" class="accent" disabled></button>
+      <button id="next" disabled></button>
+      <button id="stop" class="danger" disabled></button>
+    </footer>
+    <script src="reader.js"></script>
+  </body>
+</html>
