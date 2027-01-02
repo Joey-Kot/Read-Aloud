@@ -22,6 +22,13 @@ import {
   update,
 } from './ui'
 
+function selectorInput(values: string[], id: string, example: string) {
+  const input = textarea(values.join('\n'), id, 3, example)
+  input.className = 'code'
+  input.oninput = () => input.removeAttribute('aria-invalid')
+  return input
+}
+
 function readSelectors(input: HTMLTextAreaElement) {
   // Let the CSS parser handle lists, including commas inside :is() and attributes.
   const selectors: string[] = []
@@ -46,7 +53,7 @@ function readSelectors(input: HTMLTextAreaElement) {
     selectors.push(pending)
     pending = ''
   }
-  if (pending || !selectors.length) {
+  if (pending || (input.required && !selectors.length)) {
     input.setAttribute('aria-invalid', 'true')
     input.focus()
     throw new Problem(pending ? 'CSS 选择器无效' : '请至少填写一个 CSS 选择器')
@@ -57,14 +64,14 @@ function readSelectors(input: HTMLTextAreaElement) {
 export function renderRules() {
   const list = section(
     '提取顺序',
-    '从上到下使用第一条能提取出可见文本的规则。没有匹配时，朗读全页可见文本。',
+    '使用第一条能提取可见文本的规则。否则朗读全页，仍跳过排除项。',
     'layers',
   )
   const layout = node('div', 'rules-layout')
   const entries = node('div', 'rule-list')
   let editing = ''
   function add() {
-    edit({ id: uuid(), enabled: true, pattern: '', selectors: [] })
+    edit({ id: uuid(), enabled: true, pattern: '', selectors: [], excludeSelectors: [] })
   }
   list.querySelector('.heading')!.append(btn('新建', add, 'soft subtle', 'new-rule', 'plus'))
   list.append(entries)
@@ -87,10 +94,16 @@ export function renderRules() {
       const row = node('div', 'rule-row')
       const select = btn('', () => edit(rule), 'connection')
       select.setAttribute('aria-pressed', String(editing === rule.id))
+      const summary = node('small', 'rule-summary')
+      summary.append(node('span', 'truncate', () => `${t('包含标签')} · ${rule.selectors.join(', ')}`))
+      if (rule.excludeSelectors.length)
+        summary.append(
+          node('span', 'truncate', () => `${t('排除标签')} · ${rule.excludeSelectors.join(', ')}`),
+        )
       select.append(
         icon('rules'),
         node('span', 'truncate', () => rule.pattern || '*'),
-        node('small', 'truncate', () => rule.selectors.join(', ')),
+        summary,
       )
       if (!rule.enabled) select.append(node('small', '', '已停用'))
       row.append(select)
@@ -124,14 +137,17 @@ export function renderRules() {
       'text',
       existing ? '*' : '*.example.com/articles/*',
     )
-    const selectors = textarea(
-      rule.selectors.join('\n'),
+    const include = selectorInput(
+      rule.selectors,
       'rule-selectors',
-      4,
       'h1, h2, h3, main, p\narticle > :is(p, blockquote)\n[data-section*="content"]',
     )
-    selectors.className = 'code'
-    selectors.oninput = () => selectors.removeAttribute('aria-invalid')
+    include.required = true
+    const exclude = selectorInput(
+      rule.excludeSelectors,
+      'rule-exclude-selectors',
+      'nav, aside, footer\n.ad, .comments',
+    )
     const enabled = check('启用规则', rule.enabled, 'rule-enabled')
     editor.querySelector('.heading')!.append(enabled)
     const grid = node('div', 'fields')
@@ -142,12 +158,8 @@ export function renderRules() {
         '填写域名、域名和路径或完整网址。* 匹配任意字符，留空适用于所有网站。',
         true,
       ),
-      field(
-        'CSS 选择器列表',
-        selectors,
-        '用英文逗号或换行分隔，支持 *、:is() 等选择器。按网页顺序朗读，嵌套或重复匹配的内容只读一次。',
-        true,
-      ),
+      field('包含标签', include, '用英文逗号或换行分隔 CSS 选择器。填写 * 可选中整页。', true),
+      field('排除标签', exclude, '选填。跳过匹配的元素及其所有子元素。', true),
     )
     const save = btn(
       '保存规则',
@@ -155,7 +167,8 @@ export function renderRules() {
         const next = {
           ...rule,
           pattern: pattern.value.trim(),
-          selectors: readSelectors(selectors),
+          selectors: readSelectors(include),
+          excludeSelectors: readSelectors(exclude),
           enabled: enabled.querySelector('input')!.checked,
         }
         const rules = [...state.config.rules]

@@ -869,11 +869,11 @@ export const messages: Record<string, [en: string, de: string, ja: string, fr: s
   ],
   工作流地址: ['Workflow URLs', 'Workflow-URLs', 'ワークフローの URL', 'URL du flux de travail'],
   提取顺序: ['Extraction order', 'Reihenfolge der Extraktion', '抽出の優先順位', 'Ordre d’extraction'],
-  '从上到下使用第一条能提取出可见文本的规则。没有匹配时，朗读全页可见文本。': [
-    'The first matching rule that finds visible text wins. Otherwise, the full visible page is read.',
-    'Es gilt die erste passende Regel, die sichtbaren Text findet. Sonst wird die ganze sichtbare Seite vorgelesen.',
-    '上から順に可視テキストを抽出できる最初のルールを使います。一致しない場合はページ全体の可視テキストを読み上げます。',
-    'La première règle qui trouve du texte visible s’applique. Sinon, tout le texte visible est lu.',
+  '使用第一条能提取可见文本的规则。否则朗读全页，仍跳过排除项。': [
+    'Use the first matching rule that finds visible text. Otherwise, read the whole page except excluded content.',
+    'Es gilt die erste passende Regel, die sichtbaren Text findet. Sonst wird die ganze Seite ohne die ausgeschlossenen Inhalte vorgelesen.',
+    '上から順に、表示中のテキストを抽出できる最初のルールを使います。該当しない場合は、除外部分を飛ばしてページ全体を読み上げます。',
+    'La première règle qui trouve du texte visible s’applique. Sinon, toute la page est lue, sauf les éléments exclus.',
   ],
   全页可见文本: [
     'All visible text',
@@ -900,12 +900,8 @@ export const messages: Record<string, [en: string, de: string, ja: string, fr: s
     'ドメイン、パス付きドメイン、または完全な URL。* は任意の文字列、空欄は全サイトです。',
     'Saisissez un domaine, un domaine avec chemin ou une URL. * sert de joker. Laissez vide pour tous les sites.',
   ],
-  'CSS 选择器列表': [
-    'CSS selector list',
-    'CSS-Selektorliste',
-    'CSS セレクターリスト',
-    'Liste de sélecteurs CSS',
-  ],
+  包含标签: ['Include Tags', 'Einzuschließende Tags', '対象タグ', 'Balises à inclure'],
+  排除标签: ['Exclude Tags', 'Auszuschließende Tags', '除外タグ', 'Balises à exclure'],
   保存规则: ['Save rule', 'Regel speichern', 'ルールを保存', 'Enregistrer la règle'],
   '请至少填写一个 CSS 选择器': [
     'Enter at least one CSS selector',
@@ -927,11 +923,17 @@ export const messages: Record<string, [en: string, de: string, ja: string, fr: s
     'ルールを削除しますか？',
     'Supprimer cette règle ?',
   ],
-  '用英文逗号或换行分隔，支持 *、:is() 等选择器。按网页顺序朗读，嵌套或重复匹配的内容只读一次。': [
-    'Separate selectors with commas or line breaks. You can use * and :is(). Matches are read in page order, without repeating nested or overlapping text.',
-    'Selektoren mit Kommas oder Zeilenumbrüchen trennen. Auch * und :is() sind möglich. Treffer werden in Seitenreihenfolge gelesen, verschachtelte oder überlappende Inhalte nur einmal.',
-    '半角カンマまたは改行で区切ります。* や :is() も使えます。ページ順に読み上げ、入れ子や重複する箇所は一度だけ読みます。',
-    'Séparez les sélecteurs par des virgules ou des sauts de ligne. Vous pouvez utiliser * et :is(). Les contenus sont lus dans l’ordre de la page, sans doublons ni répétitions en cas d’imbrication.',
+  '用英文逗号或换行分隔 CSS 选择器。填写 * 可选中整页。': [
+    'Separate CSS selectors with commas or line breaks. Use * for the whole page.',
+    'CSS-Selektoren mit Kommas oder Zeilenumbrüchen trennen. * wählt die ganze Seite aus.',
+    'CSS セレクターは半角カンマまたは改行で区切ります。* でページ全体を選択できます。',
+    'Séparez les sélecteurs CSS par des virgules ou des sauts de ligne. Utilisez * pour toute la page.',
+  ],
+  '选填。跳过匹配的元素及其所有子元素。': [
+    'Optional. Skip matching elements and all their descendants.',
+    'Optional. Passende Elemente und alle darin enthaltenen Elemente werden übersprungen.',
+    '任意。一致する要素とその中のすべての要素を読み飛ばします。',
+    'Facultatif. Les éléments correspondants et tout leur contenu sont ignorés.',
   ],
   保存设置: ['Save settings', 'Einstellungen speichern', '設定を保存', 'Enregistrer les paramètres'],
   恢复默认值: ['Restore defaults', 'Standardwerte', '初期値に戻す', 'Valeurs par défaut'],

@@ -138,7 +138,10 @@ async function start() {
   const { url, tabId } = await source()
   const rules = settings.rules
     .filter((r) => r.enabled && matches(r.pattern, new URL(url)))
-    .map(({ selectors }) => selectors.join(', '))
+    .map(({ selectors, excludeSelectors }) => ({
+      include: selectors.join(', '),
+      exclude: excludeSelectors.join(', '),
+    }))
   const results = await chrome.scripting
     .executeScript({
       target: { tabId },

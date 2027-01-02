@@ -5,14 +5,17 @@ export interface Rule {
   // Each entry is a CSS selector list. Let the browser parse commas inside
   // pseudo-classes, escaped identifiers and quoted attribute values.
   selectors: string[]
+  excludeSelectors: string[]
 }
 
-type LegacyRule = Omit<Rule, 'selectors'> & { title: string; body: string }
+type LegacyRule = Omit<Rule, 'selectors' | 'excludeSelectors'> &
+  ({ selectors: string[] } | { title: string; body: string })
 
 export function loadRule(rule: Rule | LegacyRule): Rule {
-  if ('selectors' in rule) return rule
+  if ('excludeSelectors' in rule) return rule
+  if ('selectors' in rule) return { ...rule, excludeSelectors: [] }
   const { title, body, ...rest } = rule
-  return { ...rest, selectors: [title, body].filter(Boolean) }
+  return { ...rest, selectors: [title, body].filter(Boolean), excludeSelectors: [] }
 }
 
 // Only * is special. Match literal chunks instead of compiling user input

@@ -57,12 +57,22 @@ async function original({ options: p, page, clickIcon }) {
   await p.bringToFront()
   await keepSeparateParagraphs(p)
   await p.click('#nav-rules')
+  assert.deepEqual(await p.locator('.rules-layout .field-title').allTextContents(), [
+    'URL pattern',
+    'Include Tags',
+    'Exclude Tags',
+  ])
   await p.click('#save-rule')
   await p.waitForSelector('#rule-selectors[aria-invalid=true]')
   await p.fill('#rule-selectors', 'main\nh1[')
   await p.click('#save-rule')
   await p.waitForSelector('#rule-selectors[aria-invalid=true]')
+  await p.fill('#rule-selectors', 'main')
+  await p.fill('#rule-exclude-selectors', 'nav\naside[')
+  await p.click('#save-rule')
+  await p.waitForSelector('#rule-exclude-selectors[aria-invalid=true]')
   assert.equal(await p.locator('.rule-row').count(), 0)
+  await p.fill('#rule-exclude-selectors', '')
   await rules(p)
   await p.selectOption('#language', 'zh')
   await p.waitForSelector('html[lang=zh-CN]')
@@ -71,6 +81,21 @@ async function original({ options: p, page, clickIcon }) {
   )
   assert.equal(await clickIcon(), view)
   assert.deepEqual(await view.locator('.paragraph').allTextContents(), story)
+  async function exclude(value) {
+    await p.fill('#rule-exclude-selectors', value)
+    await p.click('#save-rule')
+    await p.waitForFunction(
+      async (text) =>
+        (await chrome.storage.local.get('settings')).settings.rules[0].excludeSelectors.join('\n') ===
+        text,
+      value,
+    )
+    await clickIcon()
+    return view.locator('.paragraph').allTextContents()
+  }
+  // Nothing survives this rule. Full-page fallback must still skip excluded subtrees.
+  assert.deepEqual(await exclude('main, nav\n.in-shadow'), ['版权', '关于', '注释'])
+  assert.deepEqual(await exclude(''), story)
   await p.click('#new-rule')
   await p.fill('#rule-selectors', 'nav, nav *\n:is(\n h2,\n h3,\n [class*="shadow"]\n)')
   await p.click('#save-rule')
@@ -91,6 +116,12 @@ async function original({ options: p, page, clickIcon }) {
   )
   await clickIcon()
   assert.deepEqual(await view.locator('.paragraph').allTextContents(), [...story, 'Shadow'])
+  const skipped = ':is(h1, .in-shadow)\nmain > p:last-child, [data-label="a,b"]'
+  assert.deepEqual(await exclude(skipped), story.slice(1, -1))
+  await p.reload()
+  assert.equal(await p.inputValue('#rule-exclude-selectors'), skipped)
+  // Exclude even explicitly included children, then try the next rule independently.
+  assert.deepEqual(await exclude('main, .in-shadow'), story)
   await p.uncheck('#rule-enabled')
   await p.click('#save-rule')
   await p.waitForFunction(
@@ -144,7 +175,8 @@ async function reader({ options: p, page, clickIcon, ctx }) {
   )
   await shot(p, 'network')
   await p.click('#nav-rules')
-  await p.fill('#rule-selectors', 'h1, h2, h3\nmain > :is(p, blockquote)\narticle [class*="content"]')
+  await p.fill('#rule-selectors', 'h1, main, p')
+  await p.fill('#rule-exclude-selectors', 'nav, footer\n.ad, .comments')
   await p.click('#save-rule')
   await p.waitForSelector('.rule-row')
   await shot(p, 'rules')
@@ -164,6 +196,7 @@ async function reader({ options: p, page, clickIcon, ctx }) {
   const view = await clickIcon()
   const playing = () => view.waitForSelector('body[data-phase=playing]')
   await playing()
+  assert.deepEqual(await view.locator('.paragraph').allTextContents(), story)
   const requests = lab.requests
   await until(() => requests.length >= 2)
   await wait(400)

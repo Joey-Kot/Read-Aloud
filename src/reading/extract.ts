@@ -1,6 +1,6 @@
 // Serialized by chrome.scripting.executeScript. Keep this function self-contained.
 // It runs once in the isolated world, with no access to engine configuration.
-export function extract(rules: string[], expectedUrl: string) {
+export function extract(rules: { include: string; exclude: string }[], expectedUrl: string) {
   if (location.href !== expectedUrl || !document.body) return null
   const ignored = new Set([
     'SCRIPT',
@@ -26,7 +26,7 @@ export function extract(rules: string[], expectedUrl: string) {
     }
     return css
   }
-  function collect(roots: Set<Element>) {
+  function collect(roots: Set<Element>, excluded: Set<Element>) {
     const lines: string[] = []
     let line = ''
     function flush() {
@@ -74,6 +74,8 @@ export function extract(rules: string[], expectedUrl: string) {
       // surrounding sentence when an ancestor already selected the text.
       const boundary = reading && (!selected || blocks.test(css.display) || node.tagName === 'BR')
       if (boundary) flush()
+      // Keep block boundaries, but never visit a nested match inside an excluded subtree.
+      if (excluded.has(node)) return
       if (node instanceof HTMLDetailsElement && !node.open) {
         const summary = node.querySelector(':scope > summary')
         if (summary) visit(summary, reading, shown, false)
@@ -101,16 +103,26 @@ export function extract(rules: string[], expectedUrl: string) {
     for (const scope of scopes) {
       for (const el of scope.querySelectorAll('*')) if (el.shadowRoot) scopes.push(el.shadowRoot)
     }
-  for (const selectors of rules) {
+  function select(selectors: string) {
+    const elements = new Set<Element>()
+    if (selectors)
+      for (const scope of scopes) for (const el of scope.querySelectorAll(selectors)) elements.add(el)
+    return elements
+  }
+  const fallbackExcluded = new Set<Element>()
+  for (const { include, exclude } of rules) {
     try {
-      const roots = new Set<Element>()
-      for (const scope of scopes) for (const el of scope.querySelectorAll(selectors)) roots.add(el)
-      if (!roots.size) continue
-      const lines = collect(roots)
-      if (lines.length) return result(lines)
+      const roots = select(include)
+      const excluded = select(exclude)
+      if (roots.size) {
+        const lines = collect(roots, excluded)
+        if (lines.length) return result(lines)
+      }
+      // Later rules are independent, but full-page fallback must not restore excluded text.
+      for (const el of excluded) fallbackExcluded.add(el)
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'SyntaxError')) throw e
     }
   }
-  return result(collect(new Set([document.body])))
+  return result(collect(new Set([document.body]), fallbackExcluded))
 }

@@ -16,7 +16,7 @@ Read Aloud 是面向桌面 Chromium 浏览器的 Manifest V3 扩展，使用 Typ
 flowchart LR
     Action["工具栏图标"] --> Worker["后台 Service Worker"]
     Worker -->|"启动票据"| Reader["朗读小窗"]
-    Reader -->|"匹配规则与网址"| Page["当前页隔离环境"]
+    Reader -->|"包含和排除选择器、网址"| Page["当前页隔离环境"]
     Page -->|"可见段落、标题和语言"| Reader
     Reader --> Playback["分段与播放调度"]
     Playback --> System["系统语音"]
@@ -76,7 +76,9 @@ flowchart LR
 | `voice:<id>:<revision>`、`text:<id>:<revision>` | 凭据与绑定信息，默认写入会话存储，勾选记住后写入本地存储 |
 | 朗读小窗内存 | 当前文档的片段、播放位置、请求和预取音频，关闭后不保留 |
 
-`src/infra/storage.ts` 的 `load` 用 `initial` 补齐缺失的顶层配置，再调用 `loadRule` 将旧规则中的 `title` 和 `body` 合并到 `selectors`。分段与网络面板的「恢复默认值」分别读取 `segmentationDefaults` 和 `networkDefaults`，点击「保存设置」后写入本机。
+`src/infra/storage.ts` 的 `load` 用 `initial` 补齐缺失的顶层配置，再逐条调用 `loadRule`。旧规则已有 `selectors` 时保留原值，更早版本的 `title` 和 `body` 则合并到 `selectors`。两种旧格式都补上 `excludeSelectors: []`，已有排除项的规则原样返回。
+
+分段与网络面板的「恢复默认值」分别读取 `segmentationDefaults` 和 `networkDefaults`，点击「保存设置」后写入本机。
 
 `change` 在 `read-aloud-settings` 锁内重新读取设置。`patch` 只替换指定的顶层字段。保存或删除引擎和文本连接前，`position` 核对修订号。保存时先写新修订的凭据，再更新设置；写入设置失败时移除新凭据，成功后清理不再引用的旧凭据。删除当前语音引擎后回到系统语音；删除当前文本连接后改选其他已验证连接，没有可用连接时清空选择。
 
@@ -130,11 +132,20 @@ flowchart LR
 
 `src/reading/rules.ts` 的 `matches` 接受域名、域名加路径和含协议的完整网址。留空适用于所有网页，只有 `*` 是网址通配符。`*.example.com` 同时匹配主域名及子域名，路径匹配包含查询参数和片段。
 
-`options/preferences.ts` 的 `readSelectors` 接受逗号或换行分隔的 CSS 选择器列表，交给浏览器校验。`Rule.selectors` 的每项可以包含多个选择器，不能按逗号直接拆分 `:is(h1, h2)` 或 `[data-label="a,b"]`。小窗按配置顺序筛选已启用且网址匹配的规则，每条规则合成一个选择器列表。[匹配规则示例](docs/images/rules.png)
+| [规则编辑器](docs/images/rules.png) | 输入框 | 存储字段（`string[]`） | 传给 `extract` 的字段（`string`） |
+| --- | --- | --- | --- |
+| 包含标签（Include Tags，必填） | `#rule-selectors` | `Rule.selectors` | `include` |
+| 排除标签（Exclude Tags，选填） | `#rule-exclude-selectors` | `Rule.excludeSelectors` | `exclude` |
+
+`options/preferences.ts` 的 `readSelectors` 分别校验两个输入框。两者都接受英文逗号或换行分隔的 CSS 选择器。数组中的每一项都可能是选择器列表，交给浏览器解析，避免拆开 `:is(h1, h2)` 或 `[data-label="a,b"]`。保存时若校验失败，编辑器聚焦对应输入框并标记 `aria-invalid`。
+
+`reader/index.ts` 按配置顺序筛选已启用且网址匹配的规则。每条规则的两个数组分别用 `join(', ')` 连接成字符串，排除列表为空时传入空字符串。
 
 `chrome.scripting.executeScript` 会序列化 `src/reading/extract.ts` 的 `extract`，函数需要自包含。注入后先核对当前网址，再分别在主文档和开放的 Shadow DOM 中匹配元素。按网页顺序遍历可见文本，处理插槽、块级元素和换行，跳过隐藏区域、脚本、表单输入值和内嵌框架。父子元素同时命中时只收集一次，不按文字内容去重。
 
-使用第一条能提取可见文本的规则。都未命中或都没有可见文本时，从整个 `body` 提取。`document.title` 和网页语言作为独立字段返回；标题只用于小窗显示，不会额外插入朗读列表。
+`collect` 遇到排除项时跳过整棵子树，即使其中的元素也命中了包含项。当前规则未提取到可见文本时，下一条规则独立匹配，不继承之前的排除项。只要有规则提取到可见文本，`extract` 就立即返回结果。若没有候选规则或都未提取到文本，则从 `document.body` 提取，并用 `fallbackExcluded` 跳过所有候选规则排除的元素。
+
+`document.title` 和网页语言作为独立字段返回；标题只用于小窗显示，不会额外插入朗读列表。
 
 ### 分段与网络设置
 
@@ -183,7 +194,7 @@ npm run test:release
 | `tests/unit/reading.test.ts` | 规则迁移、网址匹配、分段边界、预请求、跳段与取消 |
 | `tests/unit/voice.test.ts` | Provider 声明、模板、凭据绑定、音频响应、文本预设和生成器 |
 | `tests/unit/services.test.ts` | 重试与取消、异步取件、系统语音事件 |
-| `tests/e2e/run.mjs` | 工具栏启动、可见文本、设置和小窗、合成播放、请求范围、试听与启用 |
+| `tests/e2e/run.mjs` | 工具栏启动、可见文本、包含与排除选择器校验和保存、子树排除、规则切换与全页回退、设置和小窗、合成播放、请求范围、试听与启用 |
 
 `tests/e2e/harness.mjs` 用 Playwright 启动独立的 Chrome for Testing，通过 CDP 触发扩展图标。可用 `CHROME_PATH` 指定支持扩展调试的浏览器。第一轮加载未经修改的扩展，第二轮只在独立测试副本中预授本地服务权限。`tests/e2e/server.mjs` 提供网页、可播放的 WAV 样本和本地 HTTP、SSE、WebSocket 服务。实际系统音色、厂商音频格式和首次站点授权需要在目标环境单独验证。
 
@@ -200,7 +211,7 @@ npm run test:release -- --stable-name
 
 ## 请求与数据边界
 
-点击工具栏图标后，扩展通过 `activeTab` 和 `scripting` 在当前标签页的主框架执行一次提取。传入页面隔离环境的参数只有选择器列表和待核对的网址。网页文字和外部服务返回值用 `textContent` 显示，不作为 HTML 或脚本执行。网页正文不进入 Provider 生成器。
+点击工具栏图标后，扩展通过 `activeTab` 和 `scripting` 在当前标签页的主框架执行一次提取。传入页面隔离环境的参数只有各条候选规则的 `{ include, exclude }` 列表和待核对的网址。网页文字和外部服务返回值用 `textContent` 显示，不作为 HTML 或脚本执行。网页正文不进入 Provider 生成器。
 
 服务地址通过 `optional_host_permissions` 按需授权。`targets` 列出各阶段地址和令牌端点。`resolved` 将子域名选项限制为固定域名前的一个 DNS 标签。继承认证的请求须与主请求同源且使用相同的子域名选项。厂商动态返回的下载地址单独检查站点权限，不转发合成凭据。缺少权限时在试听界面授权下载站点。
 

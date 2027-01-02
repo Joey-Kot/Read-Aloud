@@ -5,12 +5,15 @@ import { Playback } from '../../src/reading/playback'
 import { networkDefaults } from '../../src/infra/network'
 
 describe('page matching', () => {
-  it('migrates title/body rules without splitting CSS selector lists', () => {
+  it('preserves selector lists and defaults older rules to no exclusions', () => {
     const metadata = { id: 'one', enabled: false, pattern: 'example.com' }
-    const rule = loadRule({ ...metadata, title: 'h1, h2', body: 'main :is(p, q)' })
-    expect(rule).toEqual({ ...metadata, selectors: ['h1, h2', 'main :is(p, q)'] })
-    expect(loadRule(rule)).toEqual(rule)
+    const selectors = ['h1, h2', 'main :is(p, q)']
+    const rule = { ...metadata, selectors, excludeSelectors: [] }
+    expect(loadRule({ ...metadata, title: 'h1, h2', body: 'main :is(p, q)' })).toEqual(rule)
+    expect(loadRule({ ...metadata, selectors })).toEqual(rule)
     expect(loadRule({ ...metadata, title: '', body: 'article' }).selectors).toEqual(['article'])
+    const saved = { ...rule, excludeSelectors: ['aside, .ad', '[data-label="a,b"]'] }
+    expect(loadRule(saved)).toEqual(saved)
   })
   const url = new URL('https://Docs.Example.com:123/docs/JS?q=1#top')
   it.each([
